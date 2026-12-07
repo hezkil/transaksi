@@ -1,0 +1,505 @@
+{
+  "info": {
+    "_postman_id": "fabd-dev-portal-transaksi-collection-v2-keycloak-only",
+    "name": "FABD Developer Page + Kong + Transaksi (100% Keycloak Auth)",
+    "description": "Collection Postman lengkap untuk testing end-to-end dengan 100% Keycloak RS256 Authentication.\n\nUrutan testing:\n1. Login Developer & Admin (melalui Keycloak -> mengembalikan JWT RS256 + refresh_token)\n2. Create Application -> Request API Access (Transaksi) -> Admin Approve (sync scope ke Keycloak)\n3. Generate Transaksi Token per-Application\n4. Uji endpoint Service Transaksi melalui Kong API Gateway (:8000).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "developer_base_url", "value": "http://localhost:8080", "type": "string" },
+    { "key": "kong_base_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "transaksi_direct_url", "value": "http://localhost:8082", "type": "string" },
+    { "key": "keycloak_base_url", "value": "http://localhost:8180", "type": "string" },
+    { "key": "keycloak_realm", "value": "developer-portal", "type": "string" },
+    { "key": "dev_email", "value": "dev@fabd.local", "type": "string" },
+    { "key": "dev_password", "value": "DevFabd!2026", "type": "string" },
+    { "key": "admin_email", "value": "admin@fabd.local", "type": "string" },
+    { "key": "admin_password", "value": "AdminFabd!2026", "type": "string" },
+    { "key": "portal_token", "value": "", "type": "string" },
+    { "key": "portal_refresh_token", "value": "", "type": "string" },
+    { "key": "admin_token", "value": "", "type": "string" },
+    { "key": "application_id", "value": "", "type": "string" },
+    { "key": "access_request_id", "value": "", "type": "string" },
+    { "key": "transaksi_token", "value": "", "type": "string" },
+    { "key": "transaction_id", "value": "trx-001", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Checks",
+      "item": [
+        {
+          "name": "Developer Service Health",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{developer_base_url}}/api/v1/health"
+          }
+        },
+        {
+          "name": "Transaksi Service Health (Direct :8082)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{transaksi_direct_url}}/health"
+          }
+        },
+        {
+          "name": "Transaksi Service Health (via Kong :8000)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{kong_base_url}}/transaksi/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Keycloak Auth & Session",
+      "item": [
+        {
+          "name": "Get Keycloak SSO Config",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{developer_base_url}}/api/v1/auth/keycloak/config"
+          }
+        },
+        {
+          "name": "Login Developer (via Keycloak RS256)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('portal_token', res.token);",
+                  "if (res.refresh_token) pm.collectionVariables.set('portal_refresh_token', res.refresh_token);",
+                  "pm.test('Keycloak Developer Login succeeded (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{dev_email}}\",\n  \"password\": \"{{dev_password}}\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Login Admin (via Keycloak RS256)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('admin_token', res.token);",
+                  "pm.test('Keycloak Admin Login succeeded (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Refresh Keycloak Session Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('portal_token', res.token);",
+                  "if (res.refresh_token) pm.collectionVariables.set('portal_refresh_token', res.refresh_token);",
+                  "pm.test('Session refreshed (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{portal_refresh_token}}\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/auth/refresh"
+          }
+        },
+        {
+          "name": "Get My Profile (Keycloak RS256 Token)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{developer_base_url}}/api/v1/profile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Developer Page - Applications & API Access",
+      "item": [
+        {
+          "name": "List API Products",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{developer_base_url}}/api/v1/products"
+          }
+        },
+        {
+          "name": "List Transaksi Scopes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{developer_base_url}}/api/v1/scopes?api=transaksi",
+              "host": ["{{developer_base_url}}"],
+              "path": ["api", "v1", "scopes"],
+              "query": [{ "key": "api", "value": "transaksi" }]
+            }
+          }
+        },
+        {
+          "name": "Create Application (Auto-Sync to Keycloak)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) pm.collectionVariables.set('application_id', res.data.id);",
+                  "pm.test('Application created (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"App Testing Transaksi\",\n  \"description\": \"Aplikasi uji integrasi 100% Keycloak & Kong\",\n  \"app_type\": \"Web Application\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/developer/applications"
+          }
+        },
+        {
+          "name": "List My Applications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{developer_base_url}}/api/v1/developer/applications"
+          }
+        },
+        {
+          "name": "Request API Access (Transaksi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) pm.collectionVariables.set('access_request_id', res.data.id);",
+                  "pm.test('API Access Request created (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{application_id}}\",\n  \"api_name\": \"Transaksi\",\n  \"purpose\": \"Testing integrasi Service Transaksi via Kong & Keycloak\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/developer/api-access-requests"
+          }
+        },
+        {
+          "name": "Admin Approve API Access Request (Sync Scopes to Keycloak)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Approved\",\n  \"admin_notes\": \"Approved via Postman\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/api-access-requests/{{access_request_id}}/review"
+          }
+        },
+        {
+          "name": "Get Transaksi OpenAPI Spec (Filtered by Approved Scopes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{developer_base_url}}/api/v1/docs/transaksi/openapi.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Developer Page - Generate Token (Keycloak per-App)",
+      "item": [
+        {
+          "name": "Generate Transaksi Token (Per-Application Keycloak)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.access_token) {",
+                  "  pm.collectionVariables.set('transaksi_token', res.data.access_token);",
+                  "}",
+                  "pm.test('Keycloak Transaksi token generated (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{application_id}}\"\n}"
+            },
+            "url": "{{developer_base_url}}/api/v1/developer/tokens/transaksi"
+          }
+        },
+        {
+          "name": "Get My Token History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{developer_base_url}}/api/v1/developer/tokens"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Service Transaksi (via Kong API Gateway :8000)",
+      "item": [
+        {
+          "name": "WhoAmI (Verify Keycloak App Token via Kong)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "pm.test('Recognized as Keycloak RS256 token via Kong', () => {",
+                  "  pm.expect(res.data.identity.auth_source).to.eql('keycloak');",
+                  "  pm.expect(res.data.via_kong).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi/whoami"
+          }
+        },
+        {
+          "name": "WhoAmI (Verify Keycloak User SSO Token via Kong)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "pm.test('Recognized as Keycloak SSO token via Kong', () => {",
+                  "  pm.expect(res.data.identity.auth_source).to.eql('keycloak');",
+                  "  pm.expect(res.data.via_kong).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{portal_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi/whoami"
+          }
+        },
+        {
+          "name": "List Transaksi (requires transaksi:read)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi"
+          }
+        },
+        {
+          "name": "List Transaksi (Filter Status & Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{kong_base_url}}/transaksi/api/v1/transaksi?status=SUCCESS&type=PAYMENT",
+              "host": ["{{kong_base_url}}"],
+              "path": ["transaksi", "api", "v1", "transaksi"],
+              "query": [
+                { "key": "status", "value": "SUCCESS" },
+                { "key": "type", "value": "PAYMENT" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Transaksi (requires transaksi:write)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) pm.collectionVariables.set('transaction_id', res.data.id);",
+                  "pm.test('Transaction created (201)', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"PT Testing Keycloak\",\n  \"type\": \"PAYMENT\",\n  \"amount\": 500000,\n  \"currency\": \"IDR\",\n  \"description\": \"Uji transaksi 100% Keycloak RS256 via Kong\"\n}"
+            },
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi"
+          }
+        },
+        {
+          "name": "Get Transaksi Detail by ID (requires transaksi:read)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi/{{transaction_id}}"
+          }
+        },
+        {
+          "name": "Update Transaksi Status (requires transaksi:write)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUCCESS\"\n}"
+            },
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi/{{transaction_id}}/status"
+          }
+        },
+        {
+          "name": "Get Transaksi Summary (requires transaksi:read)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{transaksi_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi/summary"
+          }
+        },
+        {
+          "name": "Unauthorized Test (No Token -> Expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejected with 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{kong_base_url}}/transaksi/api/v1/transaksi"
+          }
+        }
+      ]
+    }
+  ]
+}
