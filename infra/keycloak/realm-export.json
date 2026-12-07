@@ -2,9 +2,12 @@
   "realm": "developer-portal",
   "enabled": true,
   "displayName": "FABD Developer Portal",
+  "displayNameHtml": "Developer <span style=\"color:#dc2626\">Page</span>",
+  "loginTheme": "developer-portal",
   "sslRequired": "none",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
   "accessTokenLifespan": 900,
   "roles": {
     "realm": [
