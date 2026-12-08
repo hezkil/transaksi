@@ -8,7 +8,9 @@
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": true,
-  "accessTokenLifespan": 900,
+  "accessTokenLifespan": 3600,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 3600,
   "roles": {
     "realm": [
       {
@@ -192,7 +194,10 @@
         "profile",
         "email",
         "roles"
-      ]
+      ],
+      "attributes": {
+        "access.token.lifespan": "3600"
+      }
     },
     {
       "clientId": "developer-page-transaksi",
@@ -213,7 +218,10 @@
         "roles",
         "transaksi:read",
         "transaksi:write"
-      ]
+      ],
+      "attributes": {
+        "access.token.lifespan": "3600"
+      }
     }
   ],
   "users": [
