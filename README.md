@@ -14,14 +14,21 @@ Service API dummy `transaksi` di luar Core, Cortix, dan Cazz yang dapat diakses 
     1. **Keycloak RS256 JWT** (via JWKS endpoint dengan cache & auto-refresh)
     2. **Developer Page HS256 JWT** (via `DEVELOPER_PAGE_JWT_SECRET` yang sama dengan `JWT_SECRET` di `fabd-core-developer-service`)
 
-## Menjalankan Infrastruktur (Keycloak + Kong + Transaksi)
+## Menjalankan Service Transaksi (Docker)
+
+Pastikan infrastruktur bersama (Keycloak, Kong, dan network `fabd-gateway-net`) sudah berjalan dari repository `fabd-infra`:
 
 ```bash
-cd /home/hezkil/transaksi/infra
-docker compose up -d --build
+cd /home/hezkil/fabd-infra
+docker compose up -d
 ```
 
-Container `kong-keycloak-sync` otomatis menunggu Keycloak siap, mengambil public key RS256 realm `developer-portal`, dan menyinkronkannya ke Kong Admin API (`http://localhost:8001/config`) bersama secret HS256 Developer Page.
+Lalu jalankan service `transaksi` beserta database PostgreSQL-nya secara mandiri:
+
+```bash
+cd /home/hezkil/transaksi
+docker compose up -d --build
+```
 
 ## Menjalankan Transaksi Service secara Lokal (tanpa Docker)
 

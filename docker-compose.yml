@@ -1,0 +1,53 @@
+services:
+  transaksi-postgres:
+    image: postgres:16-alpine
+    container_name: fabd-transaksi-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-transaksi_pass}
+      POSTGRES_DB: ${DB_NAME:-transaksi_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - transaksi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-transaksi_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - fabd-gateway-net
+
+  transaksi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fabd-transaksi-service
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8082
+      DB_HOST: transaksi-postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-transaksi_pass}
+      DB_NAME: ${DB_NAME:-transaksi_db}
+      DB_SSLMODE: disable
+      KEYCLOAK_ISSUER_URL: http://localhost:8180/realms/developer-portal
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/developer-portal/protocol/openid-connect/certs
+    ports:
+      - "8082:8082"
+    depends_on:
+      transaksi-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - fabd-gateway-net
+
+volumes:
+  transaksi_pgdata:
+
+networks:
+  fabd-gateway-net:
+    external: true
